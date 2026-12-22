@@ -339,3 +339,5 @@ body[data-view=listen].playing #current .miniDisc{animation-play-state:running}
 .pagesTools{justify-self:end;display:flex}#loading{position:absolute;z-index:2;top:50%;left:50%;border:2px solid #fff4dd6e;border-top-color:white;border-radius:50%;width:21px;height:21px;margin:-10.5px;animation:spin .8s linear infinite}
 #play{position:relative}
 #play[aria-busy=true]>svg{visibility:hidden}
+
+#notice{max-width:92vw;width:max-content;white-space:normal;text-align:center;line-height:1.5;border-radius:20px}

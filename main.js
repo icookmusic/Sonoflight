@@ -32,7 +32,7 @@ const el=(tag,s,cls)=>{const a=document.createElement(tag);if(s!=null)a.textCont
 const reduce=matchMedia('(prefers-reduced-motion:reduce)')
 let view='home',idx=0,active=-2,hold=0,playMode=0,random=false,previous=[],turns=0,opening=0,didPlay=false,selected=1,blessed=false
 let noticeTimer
-function notify(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,2400)}
+function notify(message,ms=2400){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,ms)}
 function go(name){
   if(!$(name))return
   clearTimeout(opening); opening=0
@@ -81,7 +81,13 @@ function fetchTrack(){
  }).catch(err=>{
   if(job!==generation||err.name==='AbortError')return
   fetching=null;pendingPlay=false;prepared=false;updateState()
-  notify(err.message==='https'?'请使用新版浏览器打开专辑':'歌曲载入失败，轻点播放重试')
+  const message={
+   service:'播放授权连接失败，请用完整的手机听歌链接打开',
+   mobile:'歌曲加载超时或中断，请切换网络后再点播放',
+   link:'听歌链接不完整或已失效，请重新打开完整链接',
+   https:'当前浏览器不支持播放，请用新版 Safari 或 Chrome 打开'
+  }
+  notify(message[err.message]||'音频加载失败，请检查网络后再点播放',7500)
  })
 }
 function seekSong(t){
@@ -95,7 +101,7 @@ function safePlay(){
  if(audio.error)audio.load()
  const now=audio.src
  const promise=audio.play()
- if(promise)promise.catch(e=>{if(audio.src===now&&e.name!=='AbortError')notify('播放未开始，轻点播放重试')})
+ if(promise)promise.catch(e=>{if(audio.src===now&&e.name!=='AbortError'){updateState();notify('音频已就绪，请再点一次播放',6000)}})
 }
 function loadTrack(n,autoplay=true){
  idx=n;blessed=false;const t=tracks[idx]
@@ -130,7 +136,7 @@ function updateState(){
  body.classList.toggle('playing',playing)
  $('play').innerHTML=icon(playing?'pause':'play')
  setBusy(pendingPlay);$('play').setAttribute('aria-label',pendingPlay?'取消加载后的播放':playing?'暂停':'播放')
- $('start').querySelector('span').textContent=playing?'正在播放':didPlay&&!audio.ended?'继续播放':'播放专辑'
+ $('start').querySelector('span').textContent=pendingPlay?'正在加载':playing?'正在播放':didPlay&&!audio.ended?'继续播放':'播放专辑'
  $('start').querySelector('i').innerHTML=icon(playing?'album':'play')
  all('.songRow').forEach((b,n)=>{b.classList.toggle('now',idx===n);b.querySelector('.rowIcon').innerHTML=icon(idx===n&&playing?'pause':'play')})
 }
@@ -277,7 +283,12 @@ box.onpointerup=box.onpointercancel=e=>{
 box.querySelector('.disk').onclick=()=>{if(!dragged)openCase()}
 $('songPage').onclick=toggle
 $('share').onclick=async()=>{
- const url=new URL('./',location.href);url.hash=view==='listen'?'track-'+(idx+1):''
+ const url=new URL('./',location.href)
+ const pass=new URLSearchParams(location.hash.slice(1)).get('p')
+ if(pass){
+  url.search='?m=1'
+  url.hash='p='+encodeURIComponent(pass)+(view==='listen'?'&t='+(idx+1):'')
+ }else url.hash=view==='listen'?'track-'+(idx+1):''
  const title=(view==='listen'?tracks[idx].title+' · ':'')+'《光明之子》Lionzed'
  try{if(navigator.share){await navigator.share({title,url:url.href});return}
  await navigator.clipboard.writeText(url.href);notify('链接已复制')}catch(e){if(e.name!=='AbortError')prompt('复制链接',url.href)}
@@ -294,7 +305,7 @@ window.addEventListener('resize',()=>{if(view==='listen')center(true)})
  a.style.cssText='left:'+x+'%;top:'+y+'%;width:'+s+'px;height:'+1.3*s+'px;color:'+(i%3?'#fffdf5':'#c08a3b')+';animation-delay:-'+i*.83+'s'
  $('sky').append(a)
 })
-let initial=parseInt(location.hash.match(/^#track-(\d+)$/)?.[1]||0)
+let initial=parseInt(new URLSearchParams(location.hash.slice(1)).get('t')||location.hash.match(/^#track-(\d+)$/)?.[1]||0)
 if(!(initial>=1&&initial<=12))initial=0
 window.addEventListener('popstate',()=>go(didPlay?'listen':'home'))
 loadTrack(initial?initial-1:0,false);go(initial?'listen':'home')
